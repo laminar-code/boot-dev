@@ -2,6 +2,8 @@
   inputs = {
     nixpkgs.url = "github:cachix/devenv-nixpkgs/rolling";
     devenv.url = "github:cachix/devenv";
+    # Pinned to the latest stable 2.x release; nixpkgs currently ships 1.x.
+    opencode.url = "github:anomalyco/opencode/v2.4.3";
   };
 
   outputs = { self, nixpkgs, devenv, ... }@inputs:
@@ -10,6 +12,7 @@
     # The following line requires --no-pure-eval to work
     system = builtins.currentSystem;
     pkgs = nixpkgs.legacyPackages.${system};
+    opencode2 = inputs.opencode.packages.${system}.opencode;
   in
   {
     packages.${system} = {
@@ -162,8 +165,8 @@
               sqlite-jdbc
               oracle-instantclient
               
-              # ai tools
-              opencode
+              # ai tools (nixpkgs still ships 1.x)
+              opencode2
             ];
             enterShell = ''
               echo AI shell...
