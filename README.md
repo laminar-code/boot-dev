@@ -51,7 +51,11 @@ At the end of the run, `machine-init` copies the invoking user's `~/.ssh/authori
 
 `dev keeper` (or `devenv shell keeper`) uses a dedicated `venv-keeper` based on Python 3.13. Keeper's `keeper-mlkem` dependency only publishes wheels through Python 3.13, so using 3.14 forces a local C extension build on first launch. The shell installs prebuilt wheels only, so first entry downloads packages but does not compile them.
 
-`nix/config/nix.conf` also registers the devenv Cachix cache, which `init/machine-init` links into `~/.config/nix/nix.conf`. That lets Nix download prebuilt dev-shell packages instead of building the closure locally. On a multi-user Nix daemon install, register those same substituter/key settings in the daemon configuration (or add yourself to `trusted-users`) for the cache to apply.
+`nix/config/nix.conf` also registers Nix binary caches, which `init/machine-init` links into `~/.config/nix/nix.conf`. That lets Nix download prebuilt dev-shell packages instead of building the closure locally. On a multi-user Nix daemon install, register those same substituter/key settings in the daemon configuration (or add yourself to `trusted-users`) for the cache to apply.
+
+### Email tools
+
+`himalaya` comes from nixpkgs. `himalaya-tui` is a custom flake input (`github:pimalaya/himalaya-tui` in `nix/home-manager/flake.nix`, pinned in `nix/home-manager/flake.lock`); it is not packaged in nixpkgs and is built with Rust, so a cold first install is slower. `nix/config/nix.conf` registers `nix-community.cachix.org` and `soywod.cachix.org` (the cache used by Pimalaya's own releases) so Nix can pull prebuilt outputs when a cache hit exists; on a cache miss Nix still compiles locally.
 
 ## Certificates
 
