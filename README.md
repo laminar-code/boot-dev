@@ -10,19 +10,19 @@ The motivation is to have a toolbox that can be easily installed and later remov
 Install the host dependencies (docker with the compose and buildx plugins, git, and curl) and bootstrap the .env file by running install-deps directly from the repository:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/laminar-code/boot-dev/main/install-deps | bash
+curl -fsSL https://tinyurl.com/boot-dev | bash
 ```
 
 For hosts without curl, wget works the same way:
 
 ```
-wget -qO- https://raw.githubusercontent.com/laminar-code/boot-dev/main/install-deps | bash
+wget -qO- https://tinyurl.com/boot-dev | bash
 ```
 
 When piped, the script fetches the repository to ~/boot-dev before running. The destination and repo can be overridden with the INSTALL_DIR and REPO_URL environment variables, e.g.:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/laminar-code/boot-dev/main/install-deps | INSTALL_DIR=/opt/boot-dev bash
+curl -fsSL https://tinyurl.com/boot-dev | INSTALL_DIR=/opt/boot-dev bash
 ```
 
 The script supports apt, dnf, yum, and pacman based hosts, and verifies the required .env variables are filled in before finishing.
