@@ -89,7 +89,9 @@
             packages = with pkgs; [ 
               gcc
               stdenv.cc.cc
-              (python3.withPackages (ps: with ps; [
+              # keeper-mlkem only publishes wheels through Python 3.13. Using
+              # the default 3.14 forces a local C extension build on first run.
+              (python313.withPackages (ps: with ps; [
                 pip
                 setuptools
                 virtualenv
@@ -100,17 +102,17 @@
               export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath [
                 pkgs.stdenv.cc.cc
               ]}
-	      
-	      # Spoof a standard curl User-Agent to bypass the crates.io blocklist
+              export PIP_DISABLE_PIP_VERSION_CHECK=1
+
+              # Spoof a standard curl User-Agent to bypass the crates.io blocklist
               export PIP_HTTP_HEADERS='{"User-Agent": "curl/8.0.0"}'
-             
-	      if [ ! -d "venv" ]; then
-    		virtualenv --quiet venv
-  	      fi
-              source ./venv/bin/activate > /dev/null
-              pip install --quiet --upgrade pip
-              pip3 install --quiet mlkem keepercommander
-              pip3 install --quiet --upgrade keepercommander
+
+              # Keep this env separate from the default python shell's venv.
+              if [ ! -d "venv-keeper" ]; then
+                virtualenv --quiet venv-keeper
+              fi
+              source ./venv-keeper/bin/activate > /dev/null
+              python -m pip install --quiet --only-binary=:all: mlkem keepercommander
               keeper shell
             '';
           })

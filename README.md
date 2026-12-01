@@ -47,6 +47,12 @@ Package management runs unattended: apt is called with `DEBIAN_FRONTEND=noninter
 
 At the end of the run, `machine-init` copies the invoking user's `~/.ssh/authorized_keys` into the configured account. The new `~/.ssh` directory is owned by that account with mode `0700`, and `authorized_keys` gets mode `0600`.
 
+### Keeper environment
+
+`dev keeper` (or `devenv shell keeper`) uses a dedicated `venv-keeper` based on Python 3.13. Keeper's `keeper-mlkem` dependency only publishes wheels through Python 3.13, so using 3.14 forces a local C extension build on first launch. The shell installs prebuilt wheels only, so first entry downloads packages but does not compile them.
+
+`nix/config/nix.conf` also registers the devenv Cachix cache, which `init/machine-init` links into `~/.config/nix/nix.conf`. That lets Nix download prebuilt dev-shell packages instead of building the closure locally. On a multi-user Nix daemon install, register those same substituter/key settings in the daemon configuration (or add yourself to `trusted-users`) for the cache to apply.
+
 ## Certificates
 
 Any certificates that need to be installed into the ca bundle need to be stored in PEM format in ubuntu-nix-foundation/certs. They will be ignored by git, but will be copied into the new image and bundled with the system ca certs. 
