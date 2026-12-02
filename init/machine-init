@@ -86,19 +86,20 @@ if getent group ubuntu >/dev/null 2>&1; then
   sudo groupdel ubuntu 2>/dev/null || true
 fi
 
-if ! id devx >/dev/null 2>&1; then
-  sudo adduser --shell /usr/bin/bash --disabled-password --gecos "" devx
+if ! id "${CONFIG_USER}" >/dev/null 2>&1; then
+  sudo adduser --shell /usr/bin/bash --disabled-password --gecos "" "${CONFIG_USER}"
 fi
 if ! getent group devs >/dev/null 2>&1; then
   sudo groupadd -g 9999 devs || true
 fi
-sudo usermod -a -G devs devx
-sudo usermod -aG sudo devx
-printf '%s\n' "devx ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/devx >/dev/null
-sudo chmod 0440 /etc/sudoers.d/devx
+sudo usermod -a -G devs "${CONFIG_USER}"
+sudo usermod -aG sudo "${CONFIG_USER}"
+sudo usermod -aG docker "${CONFIG_USER}"
+printf '%s\n' "${CONFIG_USER} ALL=(ALL) NOPASSWD:ALL" | sudo tee "/etc/sudoers.d/${CONFIG_USER}" >/dev/null
+sudo chmod 0440 "/etc/sudoers.d/${CONFIG_USER}"
 
 sudo mkdir -p -m 0755 /nix
-sudo chown devx:devx /nix -R
+sudo chown "${CONFIG_USER}:${CONFIG_USER}" /nix -R
 
 # Install gpg 2.4.9
 curl -fsSL https://repos.gnupg.org/deb/gnupg/resolute-devel/gnupg-signing-key.gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/gnupg-keyring.gpg
@@ -205,8 +206,8 @@ ln -s /home/${CONFIG_USER}/git/boot-dev/nix/devenv /home/${CONFIG_USER}/devenv
 # migrate to flake
 # home-manager switch
 # install home-manager and switch from flake
-# home-manager switch --impure --flake ~/.config/home-manager#devx
-nix run github:nix-community/home-manager -- switch --impure --flake ~/.config/home-manager#devx
+# home-manager switch --impure --flake ~/.config/home-manager#${CONFIG_USER}
+CONFIG_USER="${CONFIG_USER}" nix run github:nix-community/home-manager -- switch --impure --flake ~/.config/home-manager#${CONFIG_USER}
 
 # Initialize Neovim plugins
 echo
