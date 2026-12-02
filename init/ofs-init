@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Install and configure ObjectiveFS.
+#
+# Downloads the ObjectiveFS package from Keeper, installs it, and writes the
+# license and passphrase from pass into /etc/objectivefs. Also creates the
+# provider configuration directories wasabi and aws, each with its
+# AWS_DEFAULT_REGION, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY settings,
+# then adds the corresponding mount entries to /etc/fstab.
+
+set -euo pipefail
+
+die() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+msg() {
+    printf '%s\n' "$*"
+}
+
+command -v get-secure-file >/dev/null 2>&1 || die "get-secure-file is not installed"
+command -v pass >/dev/null 2>&1 || die "pass is not installed"
+command -v sudo >/dev/null 2>&1 || die "sudo is not installed"
+command -v dpkg >/dev/null 2>&1 || die "dpkg is not installed"
+
+DEB_NAME="objectivefs_7.5_amd64.deb"
+DEB_PATH="${HOME}/Downloads/${DEB_NAME}"
+AWS_DEFAULT_REGION="us-east-2"
+WASABI_ENDPOINT="http://s3.wasabisys.com"
+
+msg "Downloading ${DEB_NAME}..."
+get-secure-file "${DEB_NAME}"
+
+[ -f "${DEB_PATH}" ] || die "expected download not found: ${DEB_PATH}"
+
+msg "Installing ${DEB_NAME}..."
+sudo dpkg -i "${DEB_PATH}"
+
+msg "Configuring ObjectiveFS..."
+sudo mkdir -p /etc/objectivefs/wasabi /etc/objectivefs/aws
+sudo chmod 0755 /etc/objectivefs /etc/objectivefs/wasabi /etc/objectivefs/aws
+
+printf '%s\n' "${AWS_DEFAULT_REGION}" \
+    | sudo tee /etc/objectivefs/aws/AWS_DEFAULT_REGION >/dev/null
+sudo chmod 0644 /etc/objectivefs/aws/AWS_DEFAULT_REGION
+
+printf '%s\n' "${WASABI_ENDPOINT}" \
+    | sudo tee /etc/objectivefs/wasabi/AWS_DEFAULT_REGION >/dev/null
+sudo chmod 0644 /etc/objectivefs/wasabi/AWS_DEFAULT_REGION
+
+pass show AWS/AWS_ACCESS_KEY \
+    | sudo sh -c 'umask 077; cat > /etc/objectivefs/aws/AWS_ACCESS_KEY_ID'
+pass show Wasabi/AWS_ACCESS_KEY \
+    | sudo sh -c 'umask 077; cat > /etc/objectivefs/wasabi/AWS_ACCESS_KEY_ID'
+pass show AWS/AWS_SECRET_KEY \
+    | sudo sh -c 'umask 077; cat > /etc/objectivefs/aws/AWS_SECRET_ACCESS_KEY'
+pass show Wasabi/AWS_SECRET_KEY \
+    | sudo sh -c 'umask 077; cat > /etc/objectivefs/wasabi/AWS_SECRET_ACCESS_KEY'
+
+sudo chmod 0600 /etc/objectivefs/aws/AWS_ACCESS_KEY_ID \
+    /etc/objectivefs/wasabi/AWS_ACCESS_KEY_ID \
+    /etc/objectivefs/aws/AWS_SECRET_ACCESS_KEY \
+    /etc/objectivefs/wasabi/AWS_SECRET_ACCESS_KEY
+
+pass show ObjectiveFS/LICENSE \
+    | sudo sh -c 'umask 077; cat > /etc/objectivefs/OBJECTIVEFS_LICENSE'
+pass show ObjectiveFS/PASSPHRASE \
+    | sudo sh -c 'umask 077; cat > /etc/objectivefs/OBJECTIVEFS_PASSPHRASE'
+
+sudo chmod 0600 /etc/objectivefs/OBJECTIVEFS_LICENSE /etc/objectivefs/OBJECTIVEFS_PASSPHRASE
+
+msg "Configuring ObjectiveFS mounts..."
+sudo mkdir -p /mnt/ofs/s3 /mnt/ofs/wasabi
+
+add_fstab_entry() {
+    mountpoint=$1
+    entry=$2
+    if sudo grep -qE "[[:space:]]${mountpoint}[[:space:]]" /etc/fstab; then
+        msg "fstab entry for ${mountpoint} already present."
+    else
+        printf '%s\n' "${entry}" | sudo tee -a /etc/fstab >/dev/null
+        msg "Added fstab entry for ${mountpoint}."
+    fi
+}
+
+add_fstab_entry /mnt/ofs/s3 \
+    $'s3://o4w-coffee\t/mnt/ofs/s3\tobjectivefs\tenv=/etc/objectivefs/aws,auto,_netdev\t0\t0'
+add_fstab_entry /mnt/ofs/wasabi \
+    $'http://s3.wasabisys.com/o4w-coffee\t/mnt/ofs/wasabi\tobjectivefs\tenv=/etc/objectivefs/wasabi,auto,_netdev\t0\t0'
+
+msg "ObjectiveFS installation and configuration complete."
