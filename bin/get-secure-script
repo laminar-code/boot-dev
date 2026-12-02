@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
-# Retrieve a secure note from Keeper and write it to a file next to this
-# script. The file is named after the requested key and is only accessible by
-# its owner (mode 700).
-# Usage: get-secure-script <key-name>
+# Retrieve a secure note from Keeper and write it to a file. By default the
+# file is named after the requested key and written next to this script. The
+# destination can be overridden with -o/--out, and the file is only accessible
+# by its owner (mode 700).
+# Usage: get-secure-script [-o FILE] <key-name>
 
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: get-secure-script <key-name>
+Usage: get-secure-script [-o FILE] <key-name>
 
-Fetch the value of the Keeper secure note <key-name> and write it to a file
-with the same name in the directory containing this script. The file is
-created with mode 700.
+Fetch the value of the Keeper secure note <key-name> and write it to a file.
+By default the file has the same name as the key and is written to the
+directory containing this script. The file is created with mode 700.
 
-Example:
+Options:
+  -o, --out FILE  Write to FILE instead of the default location
+  -h, --help      Show this help
+
+Examples:
   get-secure-script restore-tokens
+  get-secure-script --out ~/bin/restore-tokens restore-tokens
 EOF
 }
 
@@ -24,12 +30,41 @@ die() {
     exit 1
 }
 
-case "${1:-}" in
-    -h|--help)
-        usage
-        exit 0
-        ;;
-esac
+OUT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        -o|--out)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                usage >&2
+                die "--out requires a non-empty value"
+            fi
+            OUT="$2"
+            shift 2
+            ;;
+        --out=*)
+            OUT="${1#--out=}"
+            if [ -z "$OUT" ]; then
+                usage >&2
+                die "--out requires a non-empty value"
+            fi
+            shift
+            ;;
+        --)
+            shift
+            break
+            ;;
+        -*)
+            die "unknown option: $1"
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
 
 if [ $# -ne 1 ]; then
     usage >&2
@@ -54,12 +89,23 @@ command -v jq >/dev/null 2>&1 || die "jq is not installed"
 SCRIPT_PATH="$(command -v -- "$0" 2>/dev/null || true)"
 [ -n "$SCRIPT_PATH" ] || SCRIPT_PATH="$0"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
-TARGET="$SCRIPT_DIR/$KEY"
 
-# Write to a private temporary file first and move it into place, so a failed
-# or interrupted fetch never leaves a partially written or world-readable file.
+if [ -n "$OUT" ]; then
+    TARGET="$OUT"
+else
+    TARGET="$SCRIPT_DIR/$KEY"
+fi
+
+TARGET_DIR="$(dirname -- "$TARGET")"
+[ -d "$TARGET_DIR" ] || die "output directory does not exist: $TARGET_DIR"
+[ ! -d "$TARGET" ] || die "output path is a directory: $TARGET"
+TARGET_NAME="$(basename -- "$TARGET")"
+
+# Write to a private temporary file in the destination directory first, then
+# move it into place, so a failed or interrupted fetch never leaves a partially
+# written or world-readable file.
 umask 077
-TMP="$(mktemp "$SCRIPT_DIR/.${KEY}.XXXXXX")"
+TMP="$(mktemp "$TARGET_DIR/.${TARGET_NAME}.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT
 
 keeper get "$KEY" --format=json \
