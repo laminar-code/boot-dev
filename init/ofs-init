@@ -4,8 +4,9 @@
 # Downloads the ObjectiveFS package from Keeper, installs it, and writes the
 # license and passphrase from pass into /etc/objectivefs. Also creates the
 # provider configuration directories wasabi and aws, each with its
-# AWS_DEFAULT_REGION, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY settings,
-# then adds the corresponding mount entries to /etc/fstab.
+# AWS_DEFAULT_REGION, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY settings
+# plus symlinks to the shared license and passphrase, adds the corresponding
+# mount entries to /etc/fstab, and allows fuse.objectivefs mounts in AppArmor.
 
 set -euo pipefail
 
@@ -69,6 +70,11 @@ pass show ObjectiveFS/PASSPHRASE \
 
 sudo chmod 0600 /etc/objectivefs/OBJECTIVEFS_LICENSE /etc/objectivefs/OBJECTIVEFS_PASSPHRASE
 
+sudo ln -sfn ../OBJECTIVEFS_LICENSE /etc/objectivefs/aws/OBJECTIVEFS_LICENSE
+sudo ln -sfn ../OBJECTIVEFS_PASSPHRASE /etc/objectivefs/aws/OBJECTIVEFS_PASSPHRASE
+sudo ln -sfn ../OBJECTIVEFS_LICENSE /etc/objectivefs/wasabi/OBJECTIVEFS_LICENSE
+sudo ln -sfn ../OBJECTIVEFS_PASSPHRASE /etc/objectivefs/wasabi/OBJECTIVEFS_PASSPHRASE
+
 msg "Configuring ObjectiveFS mounts..."
 sudo mkdir -p /mnt/ofs/s3 /mnt/ofs/wasabi
 
@@ -87,5 +93,16 @@ add_fstab_entry /mnt/ofs/s3 \
     $'s3://o4w-coffee\t/mnt/ofs/s3\tobjectivefs\tenv=/etc/objectivefs/aws,auto,_netdev\t0\t0'
 add_fstab_entry /mnt/ofs/wasabi \
     $'http://s3.wasabisys.com/o4w-coffee\t/mnt/ofs/wasabi\tobjectivefs\tenv=/etc/objectivefs/wasabi,auto,_netdev\t0\t0'
+
+msg "Configuring AppArmor for ObjectiveFS mounts..."
+APPARMOR_RULE='mount fstype=fuse.objectivefs,'
+if sudo grep -qxF "${APPARMOR_RULE}" /etc/apparmor.d/local/fusermount3 2>/dev/null; then
+    msg "AppArmor rule already present."
+else
+    printf '%s\n' "${APPARMOR_RULE}" \
+        | sudo tee -a /etc/apparmor.d/local/fusermount3 >/dev/null
+    msg "Added AppArmor rule."
+fi
+sudo apparmor_parser -r /etc/apparmor.d/fusermount3
 
 msg "ObjectiveFS installation and configuration complete."
