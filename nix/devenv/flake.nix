@@ -108,7 +108,9 @@
               pip install --quiet --upgrade pip
               pip3 install --quiet mlkem keepercommander
               pip3 install --quiet --upgrade keepercommander
-              keeper shell
+              echo You can now run keeper commands directly with keeper,
+	      echo or enter the shell with 'keeper shell' or the TUI with
+	      echo keeper ss.
             '';
           })
         ];
