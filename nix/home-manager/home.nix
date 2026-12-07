@@ -397,6 +397,7 @@ in
     pandoc
     qpdf
     tectonic
+    yt-dlp          # Download videos
     zint-qt         # Encode data into barcodes
     timg            # Terminal image viewer
 
