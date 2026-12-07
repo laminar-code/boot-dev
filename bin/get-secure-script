@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
-# Retrieve a secure note from Keeper and write it to a file next to this
-# script. The file is named after the requested key and is only accessible by
-# its owner (mode 700).
-# Usage: get-secure-script <key-name>
+# Retrieve a secure note from Keeper and write it to a file. If no note matches
+# the key, fall back to downloading the attachment from a Keeper file record
+# with the same name. By default the file is named after the requested key and
+# written to ~/bin, which is created if needed. The destination can be
+# overridden with -o/--out, and the file is only accessible by its owner
+# (mode 700). If the target already exists, prompt before overwriting it.
+# Usage: get-secure-script [-o FILE] <key-name>
 
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: get-secure-script <key-name>
+Usage: get-secure-script [-o FILE] <key-name>
 
-Fetch the value of the Keeper secure note <key-name> and write it to a file
-with the same name in the directory containing this script. The file is
-created with mode 700.
+Fetch the value of the Keeper secure note <key-name> and write it to a file.
+If no note is found, search for a Keeper file record with the same name and
+download its attachment instead. By default the file has the same name as the
+key and is written to ~/bin, which is created if needed. The file is created
+with mode 700. If the target already exists, the script prompts before
+overwriting it.
 
-Example:
+Options:
+  -o, --out FILE  Write to FILE instead of the default location
+  -h, --help      Show this help
+
+Examples:
   get-secure-script restore-tokens
+  get-secure-script --out ~/bin/restore-tokens restore-tokens
 EOF
 }
 
@@ -24,12 +35,41 @@ die() {
     exit 1
 }
 
-case "${1:-}" in
-    -h|--help)
-        usage
-        exit 0
-        ;;
-esac
+OUT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        -o|--out)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                usage >&2
+                die "--out requires a non-empty value"
+            fi
+            OUT="$2"
+            shift 2
+            ;;
+        --out=*)
+            OUT="${1#--out=}"
+            if [ -z "$OUT" ]; then
+                usage >&2
+                die "--out requires a non-empty value"
+            fi
+            shift
+            ;;
+        --)
+            shift
+            break
+            ;;
+        -*)
+            die "unknown option: $1"
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
 
 if [ $# -ne 1 ]; then
     usage >&2
@@ -49,28 +89,116 @@ esac
 command -v keeper >/dev/null 2>&1 || die "keeper is not installed"
 command -v jq >/dev/null 2>&1 || die "jq is not installed"
 
-# Resolve the directory containing this script, including when invoked through
-# a symlink on PATH.
-SCRIPT_PATH="$(command -v -- "$0" 2>/dev/null || true)"
-[ -n "$SCRIPT_PATH" ] || SCRIPT_PATH="$0"
-SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
-TARGET="$SCRIPT_DIR/$KEY"
-
-# Write to a private temporary file first and move it into place, so a failed
-# or interrupted fetch never leaves a partially written or world-readable file.
-umask 077
-TMP="$(mktemp "$SCRIPT_DIR/.${KEY}.XXXXXX")"
-trap 'rm -f "$TMP"' EXIT
-
-keeper get "$KEY" --format=json \
-    | jq --raw-output '(.fields[] | select(.type == "note") | .value[0]) // empty' > "$TMP"
-
-if [ ! -s "$TMP" ]; then
-    die "no note value found for '$KEY'"
+if [ -n "$OUT" ]; then
+    TARGET="$OUT"
+else
+    [ -n "${HOME:-}" ] || die "HOME is not set"
+    DEFAULT_DIR="$HOME/bin"
+    mkdir -p -- "$DEFAULT_DIR" || die "could not create $DEFAULT_DIR"
+    TARGET="$DEFAULT_DIR/$KEY"
 fi
 
-chmod 700 "$TMP"
-mv -f "$TMP" "$TARGET"
+TARGET_DIR="$(dirname -- "$TARGET")"
+[ -d "$TARGET_DIR" ] || die "output directory does not exist: $TARGET_DIR"
+[ ! -d "$TARGET" ] || die "output path is a directory: $TARGET"
+TARGET_NAME="$(basename -- "$TARGET")"
+
+# Never clobber an existing file without confirmation.
+if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
+    printf 'File already exists: %s. Overwrite? [y/N] ' "$TARGET" >&2
+    OVERWRITE_REPLY=""
+    read -r OVERWRITE_REPLY || true
+    case "$OVERWRITE_REPLY" in
+        [yY]|[yY][eE][sS]) ;;
+        *) die "not overwritten: $TARGET" ;;
+    esac
+fi
+
+# Write to a private temporary file in the destination directory first, then
+# move it into place, so a failed or interrupted fetch never leaves a partially
+# written or world-readable file.
+umask 077
+TMP="$(mktemp "$TARGET_DIR/.${TARGET_NAME}.XXXXXX")"
+trap 'rm -f "$TMP"' EXIT
+
+# Try to fetch a note first. A missing record, or a record without a note
+# value, falls through to the file-record lookup below.
+NOTE_JSON=""
+NOTE_FOUND=0
+if NOTE_JSON="$(keeper get "$KEY" --format=json 2>/dev/null)"; then
+    NOTE_FOUND=1
+    printf '%s\n' "$NOTE_JSON" \
+        | jq --raw-output '((.fields // [])[] | select(.type == "note") | (.value | if type == "array" then .[0] else . end)) // empty' > "$TMP" \
+        || die "could not parse keeper output for '$KEY'"
+fi
+
+if [ -s "$TMP" ]; then
+    chmod 700 "$TMP"
+    mv -f "$TMP" "$TARGET"
+    trap - EXIT
+    echo "Wrote $TARGET"
+    exit 0
+fi
+
+# No note value. Search for a file record matching the key. -v is required for
+# keeper search to include file records, which are stored as version 4 records.
+if ! SEARCH_JSON="$(keeper search "$KEY" --format=json -c r -v 2>/dev/null)"; then
+    if [ "$NOTE_FOUND" -eq 1 ]; then
+        die "no note value found for '$KEY'"
+    fi
+    die "key/file not found"
+fi
+[ -n "$SEARCH_JSON" ] || SEARCH_JSON='[]'
+
+FILE_UID="$(
+    printf '%s\n' "$SEARCH_JSON" | jq --raw-output --arg key "$KEY" '
+        [ .[]?
+          | select(.type == "record")
+          | select((.details // "") | test("(^|, )Type: file(,|$)"))
+        ] as $files
+        | ($files | map(select(.name == $key))) as $exact
+        | if ($exact | length) == 1 then $exact[0].uid
+          elif ($exact | length) == 0 and ($files | length) == 1 then $files[0].uid
+          elif ($files | length) == 0 then ""
+          else "AMBIGUOUS"
+          end
+    ' 2>/dev/null
+)" || die "could not parse keeper search output"
+
+case "$FILE_UID" in
+    '')
+        if [ "$NOTE_FOUND" -eq 1 ]; then
+            die "no note value found for '$KEY'"
+        fi
+        die "key/file not found"
+        ;;
+    AMBIGUOUS)
+        die "multiple file records found for '$KEY'"
+        ;;
+esac
+
+# Download into a private directory next to the target, then move the single
+# attachment into place so the final write stays atomic.
+DL_DIR="$(mktemp -d "$TARGET_DIR/.${TARGET_NAME}.XXXXXX")"
+trap 'rm -f "$TMP"; rm -rf "$DL_DIR"' EXIT
+
+keeper download-attachment "$FILE_UID" --out-dir "$DL_DIR" >/dev/null \
+    || die "failed to download file for '$KEY'"
+
+DOWNLOADED=""
+DOWNLOADED_COUNT=0
+while IFS= read -r -d '' file; do
+    DOWNLOADED="$file"
+    DOWNLOADED_COUNT=$((DOWNLOADED_COUNT + 1))
+done < <(find "$DL_DIR" -mindepth 1 -maxdepth 1 -type f -print0)
+
+[ "$DOWNLOADED_COUNT" -ne 0 ] || die "no file attachment found for '$KEY'"
+[ "$DOWNLOADED_COUNT" -eq 1 ] || die "multiple file attachments found for '$KEY'"
+
+chmod 700 "$DOWNLOADED"
+mv -f "$DOWNLOADED" "$TARGET"
+rm -f "$TMP"
+rm -rf "$DL_DIR"
 trap - EXIT
 
 echo "Wrote $TARGET"

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Add an SSH host block to ~/.ssh/config that attaches to a tmux session.
+# Usage: ssh-start-tmux <host> <ip-address>
+
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: ssh-start-tmux <host> <ip-address>
+
+Add a host block to ~/.ssh/config for connecting as devx and attaching to a
+tmux session named "main".
+
+Arguments:
+  <host>        SSH config Host alias to add
+  <ip-address>  HostName/IP address for the host
+
+Example:
+  ssh-start-tmux clouddev 165.245.130.108
+EOF
+}
+
+die() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+case "${1:-}" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+esac
+
+if [ $# -ne 2 ]; then
+    usage >&2
+    exit 1
+fi
+
+HOST_ALIAS="$1"
+IP_ADDRESS="$2"
+
+case "$HOST_ALIAS" in
+    ''|-*|*[[:space:]]*)
+        echo "error: invalid host alias: $HOST_ALIAS" >&2
+        usage >&2
+        exit 1
+        ;;
+esac
+
+case "$IP_ADDRESS" in
+    ''|-*|*[[:space:]]*)
+        echo "error: invalid ip address: $IP_ADDRESS" >&2
+        usage >&2
+        exit 1
+        ;;
+esac
+
+SSH_DIR="${HOME}/.ssh"
+CONFIG_FILE="${SSH_DIR}/config"
+
+mkdir -p "$SSH_DIR"
+chmod 700 "$SSH_DIR"
+
+if [ ! -f "$CONFIG_FILE" ]; then
+    install -m 600 /dev/null "$CONFIG_FILE"
+fi
+
+if awk -v host="$HOST_ALIAS" '
+    $1 == "Host" {
+        for (i = 2; i <= NF; i++) {
+            if ($i == host) {
+                found = 1
+            }
+        }
+    }
+    END { exit !found }
+' "$CONFIG_FILE"; then
+    die "host '$HOST_ALIAS' already exists in $CONFIG_FILE"
+fi
+
+# Ensure the file ends with a newline before appending a new block.
+if [ -s "$CONFIG_FILE" ] && [ -n "$(tail -c 1 "$CONFIG_FILE")" ]; then
+    printf '\n' >> "$CONFIG_FILE"
+fi
+
+# Separate from any previous block.
+if [ -s "$CONFIG_FILE" ]; then
+    printf '\n' >> "$CONFIG_FILE"
+fi
+
+cat >> "$CONFIG_FILE" <<EOF
+Host ${HOST_ALIAS}
+  HostName ${IP_ADDRESS}
+  User devx
+  RequestTTY yes
+  RemoteCommand tmux new -A -s main
+EOF
+
+chmod 600 "$CONFIG_FILE"
+
+echo "Added host '$HOST_ALIAS' to $CONFIG_FILE"

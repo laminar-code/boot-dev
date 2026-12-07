@@ -10,19 +10,19 @@ The motivation is to have a toolbox that can be easily installed and later remov
 Install the host dependencies (docker with the compose and buildx plugins, git, and curl) and bootstrap the .env file by running install-deps directly from the repository:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/laminar-code/boot-dev/main/install-deps | bash
+curl -fsSL https://tinyurl.com/boot-dev | bash
 ```
 
 For hosts without curl, wget works the same way:
 
 ```
-wget -qO- https://raw.githubusercontent.com/laminar-code/boot-dev/main/install-deps | bash
+wget -qO- https://tinyurl.com/boot-dev | bash
 ```
 
 When piped, the script fetches the repository to ~/boot-dev before running. The destination and repo can be overridden with the INSTALL_DIR and REPO_URL environment variables, e.g.:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/laminar-code/boot-dev/main/install-deps | INSTALL_DIR=/opt/boot-dev bash
+curl -fsSL https://tinyurl.com/boot-dev | INSTALL_DIR=/opt/boot-dev bash
 ```
 
 The script supports apt, dnf, yum, and pacman based hosts, and verifies the required .env variables are filled in before finishing.
@@ -46,6 +46,16 @@ Package management runs unattended: apt is called with `DEBIAN_FRONTEND=noninter
 `init/flatpak-init` updates the apt package lists, installs Flatpak, adds the Flathub remote, and installs the Bazaar app store from Flathub.
 
 At the end of the run, `machine-init` copies the invoking user's `~/.ssh/authorized_keys` into the configured account. The new `~/.ssh` directory is owned by that account with mode `0700`, and `authorized_keys` gets mode `0600`.
+
+### Keeper environment
+
+`dev keeper` (or `devenv shell keeper`) uses a dedicated `venv-keeper` based on Python 3.13. Keeper's `keeper-mlkem` dependency only publishes wheels through Python 3.13, so using 3.14 forces a local C extension build on first launch. The shell installs prebuilt wheels only, so first entry downloads packages but does not compile them.
+
+`nix/config/nix.conf` also registers Nix binary caches, which `init/machine-init` links into `~/.config/nix/nix.conf`. That lets Nix download prebuilt dev-shell packages instead of building the closure locally. On a multi-user Nix daemon install, register those same substituter/key settings in the daemon configuration (or add yourself to `trusted-users`) for the cache to apply.
+
+### Email tools
+
+`himalaya` comes from nixpkgs. `himalaya-tui` is a custom flake input (`github:pimalaya/himalaya-tui` in `nix/home-manager/flake.nix`, pinned in `nix/home-manager/flake.lock`); it is not packaged in nixpkgs and is built with Rust, so a cold first install is slower. `nix/config/nix.conf` registers `nix-community.cachix.org` and `soywod.cachix.org` (the cache used by Pimalaya's own releases) so Nix can pull prebuilt outputs when a cache hit exists; on a cache miss Nix still compiles locally.
 
 ## Certificates
 

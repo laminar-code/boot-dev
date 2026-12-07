@@ -326,7 +326,6 @@ in
 {
   home.username = username; 
   home.stateVersion = "25.05";
-  # home.homeDirectory = "/home/devx";
   # Dynamically sets the home directory path based on the OS architecture string
   home.homeDirectory = homeDir;
 
@@ -398,6 +397,7 @@ in
     pandoc
     qpdf
     tectonic
+    yt-dlp          # Download videos
     zint-qt         # Encode data into barcodes
     timg            # Terminal image viewer
 
@@ -481,7 +481,7 @@ in
     EDITOR = "nvim";
   };
 
-  home.sessionPath = [ "/home/devx/bin" ];
+  home.sessionPath = [ "${homeDir}/bin" ];
 
   catppuccin = {
     enable = true;

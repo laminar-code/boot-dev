@@ -22,7 +22,15 @@
 
   outputs = { nixpkgs, nixpkgs-gnupg, home-manager, flake-utils, ... }@inputs:
     let
-      username = "devx"; # Change to your actual Ubuntu username
+      # Home Manager is invoked with --impure, so derive the account from the
+      # environment. CONFIG_USER is set by init/machine-init; fall back to the
+      # login user, then to devx when the flake is evaluated without impurities.
+      configuredUser = builtins.getEnv "CONFIG_USER";
+      loginUser = builtins.getEnv "USER";
+      username =
+        if configuredUser != "" then configuredUser
+        else if loginUser != "" then loginUser
+        else "devx";
     in
     # This automatically generates mappings for x86_64-linux, aarch64-linux, x86_64-darwin, and aarch64-darwin
     flake-utils.lib.eachDefaultSystem (system: {

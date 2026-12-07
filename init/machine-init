@@ -86,19 +86,20 @@ if getent group ubuntu >/dev/null 2>&1; then
   sudo groupdel ubuntu 2>/dev/null || true
 fi
 
-if ! id devx >/dev/null 2>&1; then
-  sudo adduser --shell /usr/bin/bash --disabled-password --gecos "" devx
+if ! id "${CONFIG_USER}" >/dev/null 2>&1; then
+  sudo adduser --shell /usr/bin/bash --disabled-password --gecos "" "${CONFIG_USER}"
 fi
 if ! getent group devs >/dev/null 2>&1; then
   sudo groupadd -g 9999 devs || true
 fi
-sudo usermod -a -G devs devx
-sudo usermod -aG sudo devx
-printf '%s\n' "devx ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/devx >/dev/null
-sudo chmod 0440 /etc/sudoers.d/devx
+sudo usermod -a -G devs "${CONFIG_USER}"
+sudo usermod -aG sudo "${CONFIG_USER}"
+sudo usermod -aG docker "${CONFIG_USER}"
+printf '%s\n' "${CONFIG_USER} ALL=(ALL) NOPASSWD:ALL" | sudo tee "/etc/sudoers.d/${CONFIG_USER}" >/dev/null
+sudo chmod 0440 "/etc/sudoers.d/${CONFIG_USER}"
 
 sudo mkdir -p -m 0755 /nix
-sudo chown devx:devx /nix -R
+sudo chown "${CONFIG_USER}:${CONFIG_USER}" /nix -R
 
 # Install gpg 2.4.9
 curl -fsSL https://repos.gnupg.org/deb/gnupg/resolute-devel/gnupg-signing-key.gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/gnupg-keyring.gpg
@@ -151,6 +152,7 @@ mkdir /home/${CONFIG_USER}/bin
 ln -s /home/${CONFIG_USER}/git/boot-dev/git/clone /home/${CONFIG_USER}/bin/clone
 ln -s /home/${CONFIG_USER}/git/boot-dev/git/clone-files-only /home/${CONFIG_USER}/bin/clone-files-only
 ln -s /home/${CONFIG_USER}/git/boot-dev/git/switch-origin /home/${CONFIG_USER}/bin/switch-origin
+ln -s /home/${CONFIG_USER}/git/boot-dev/git/switch-to-ssh /home/${CONFIG_USER}/bin/switch-to-ssh
 ln -s /home/${CONFIG_USER}/git/boot-dev/git/current-version /home/${CONFIG_USER}/bin/current-version
 ln -s /home/${CONFIG_USER}/git/boot-dev/git/filter-repo /home/${CONFIG_USER}/bin/filter-repo
 ln -s /home/${CONFIG_USER}/git/boot-dev/git/largest-files /home/${CONFIG_USER}/bin/largest-files
@@ -161,6 +163,7 @@ ln -s /home/${CONFIG_USER}/git/boot-dev/nix/bin/dev /home/${CONFIG_USER}/bin/dev
 ln -s /home/${CONFIG_USER}/git/boot-dev/nix/bin/init /home/${CONFIG_USER}/bin/init
 ln -s /home/${CONFIG_USER}/git/boot-dev/bin/get-secure-script /home/${CONFIG_USER}/bin/get-secure-script
 ln -s /home/${CONFIG_USER}/git/boot-dev/bin/get-secure-file /home/${CONFIG_USER}/bin/get-secure-file
+ln -s /home/${CONFIG_USER}/git/boot-dev/bin/ssh-start-tmux /home/${CONFIG_USER}/bin/ssh-start-tmux
 
 # Link base config directories to boot-dev
 mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/nix/config /home/${CONFIG_USER}/.config/nix
@@ -203,8 +206,8 @@ ln -s /home/${CONFIG_USER}/git/boot-dev/nix/devenv /home/${CONFIG_USER}/devenv
 # migrate to flake
 # home-manager switch
 # install home-manager and switch from flake
-# home-manager switch --impure --flake ~/.config/home-manager#devx
-nix run github:nix-community/home-manager -- switch --impure --flake ~/.config/home-manager#devx
+# home-manager switch --impure --flake ~/.config/home-manager#${CONFIG_USER}
+CONFIG_USER="${CONFIG_USER}" nix run github:nix-community/home-manager -- switch --impure --flake ~/.config/home-manager#${CONFIG_USER}
 
 # Initialize Neovim plugins
 echo
