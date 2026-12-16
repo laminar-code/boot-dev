@@ -16,28 +16,28 @@ EOF
 CONFIG_USER=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --user)
-      if [ $# -lt 2 ]; then
-        echo "error: --user requires a value" >&2
-        usage >&2
-        exit 1
-      fi
-      CONFIG_USER="$2"
-      shift 2
-      ;;
-    --user=*)
-      CONFIG_USER="${1#--user=}"
-      shift
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "error: unknown argument: $1" >&2
+  --user)
+    if [ $# -lt 2 ]; then
+      echo "error: --user requires a value" >&2
       usage >&2
       exit 1
-      ;;
+    fi
+    CONFIG_USER="$2"
+    shift 2
+    ;;
+  --user=*)
+    CONFIG_USER="${1#--user=}"
+    shift
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "error: unknown argument: $1" >&2
+    usage >&2
+    exit 1
+    ;;
   esac
 done
 
@@ -171,6 +171,7 @@ mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev
 mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/nvim /home/${CONFIG_USER}/.config/nvim
 mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/nix/home-manager /home/${CONFIG_USER}/.config/home-manager
 mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/lazygit /home/${CONFIG_USER}/.config/lazygit
+mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/direnv /home/${CONFIG_USER}/.config/direnv
 
 # Remove system gnupg prior to installing nix and home-manager to avoid version conflicts
 sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
