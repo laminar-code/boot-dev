@@ -49,7 +49,7 @@ At the end of the run, `machine-init` copies the invoking user's `~/.ssh/authori
 
 ### Keeper environment
 
-`dev keeper` (or `devenv shell keeper`) uses the canonical `~/.keeper/venv-keeper` virtualenv based on Python 3.13, regardless of the directory you run it from. Keeper Commander is pinned to 18.1.12. Keeper's `keeper-mlkem` dependency ships a C extension; the shell uses Python 3.13 and prebuilt wheels where available, but `keeper-mlkem` currently ships as an sdist and is built locally on first install.
+`dev keeper` (or `devenv shell keeper`) uses the canonical `~/.keeper/venv-keeper` virtualenv based on Python 3.13, regardless of the directory you run it from. Keeper Commander is pinned to 18.1.12. Commander's `keeper-mlkem` dependency is built from its sdist on first install so its compiled `mlkem.fastmath` extension is available; the unrelated PyPI `mlkem` package is not used.
 
 `nix/config/nix.conf` also registers Nix binary caches, which `init/machine-init` links into `~/.config/nix/nix.conf`. That lets Nix download prebuilt dev-shell packages instead of building the closure locally. On a multi-user Nix daemon install, register those same substituter/key settings in the daemon configuration (or add yourself to `trusted-users`) for the cache to apply.
 

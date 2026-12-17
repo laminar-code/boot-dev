@@ -114,7 +114,7 @@
                 virtualenv --quiet "$KEEPER_VENV"
               fi
               source "$KEEPER_VENV/bin/activate" > /dev/null
-              python -m pip install --quiet --only-binary=:all: --no-binary=keeper-mlkem mlkem keepercommander==18.1.12
+              python -m pip install --quiet --no-cache-dir --only-binary=:all: --no-binary=keeper-mlkem keepercommander==18.1.12
               echo You can now run keeper commands directly with keeper,
 	      echo or enter the shell with 'keeper shell' or the TUI with
 	      echo 'keeper ss'.
