@@ -166,6 +166,10 @@
               clojure
               babashka
 
+              # databases
+              sqlite
+              postgresql
+
               # database drivers
               postgresql_jdbc
               sqlite-jdbc

@@ -1,0 +1,6 @@
+[whitelist]
+exact = [
+  "/home/devx/git/boot-dev/",
+  "/home/devx/git/laminar-docker/",
+]
+
