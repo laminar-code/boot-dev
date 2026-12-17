@@ -107,12 +107,14 @@
               # Spoof a standard curl User-Agent to bypass the crates.io blocklist
               export PIP_HTTP_HEADERS='{"User-Agent": "curl/8.0.0"}'
 
-              # Keep this env separate from the default python shell's venv.
-              if [ ! -d "venv-keeper" ]; then
-                virtualenv --quiet venv-keeper
+              # Use one canonical Keeper venv, independent of the caller's cwd.
+              KEEPER_VENV=''${HOME}/.keeper/venv-keeper
+              mkdir -p "$(dirname "$KEEPER_VENV")"
+              if [ ! -d "$KEEPER_VENV" ]; then
+                virtualenv --quiet "$KEEPER_VENV"
               fi
-              source ./venv-keeper/bin/activate > /dev/null
-              python -m pip install --quiet --only-binary=:all: mlkem keepercommander
+              source "$KEEPER_VENV/bin/activate" > /dev/null
+              python -m pip install --quiet --only-binary=:all: --no-binary=keeper-mlkem mlkem keepercommander==18.1.12
               echo You can now run keeper commands directly with keeper,
 	      echo or enter the shell with 'keeper shell' or the TUI with
 	      echo 'keeper ss'.

@@ -1,9 +1,6 @@
 # nix output
 result
 
-# keeper shell virtualenv
-venv-keeper/
-
 backup.conf
 
 lazyvim.json
