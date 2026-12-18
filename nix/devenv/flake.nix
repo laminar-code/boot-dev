@@ -13,6 +13,24 @@
     # Install from the official release binaries (see packages/opencode.nix) to
     # avoid upstream flake source builds with brittle/unreproducible hashes.
     opencode2 = pkgs.callPackage ./packages/opencode.nix { };
+
+    # Keep devenv's per-project state out of the working directory. This flake
+    # already requires --no-pure-eval, so HOME is available at evaluate time.
+    homeDir = builtins.getEnv "HOME";
+    devenvDotfile =
+      if homeDir == "" then
+        throw "nix/devenv requires --no-pure-eval so HOME can be resolved"
+      else
+        "${homeDir}/.devenv";
+
+    mkShell = modules: devenv.lib.mkShell {
+      inherit inputs pkgs;
+      modules = [
+        {
+          devenv.dotfile = devenvDotfile;
+        }
+      ] ++ modules;
+    };
   in
   {
     packages.${system} = {
@@ -27,9 +45,7 @@
     };
 
     devShells.${system} = {
-      java = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      java = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [
               # language packages
@@ -46,12 +62,9 @@
               echo Java shell...
             '';
           })
-        ];
-      };
+      ];
 
-      python = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      python = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
               gcc
@@ -79,12 +92,9 @@
               pip install --quiet --upgrade pip
             '';
           })
-        ];
-      };
+      ];
 
-      keeper = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      keeper = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
               gcc
@@ -120,12 +130,9 @@
 	      echo 'keeper ss'.
             '';
           })
-        ];
-      };
+      ];
       
-      javascript = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      javascript = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
               bun
@@ -135,12 +142,9 @@
               echo JavaScript shell...
             '';
           })
-        ];
-      };
+      ];
 
-      go = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      go = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
               go
@@ -149,12 +153,9 @@
               echo Go shell...
             '';
           })
-        ];
-      };
+      ];
 
-      ai = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      ai = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
               # javascript
@@ -182,12 +183,9 @@
               echo AI shell...
             '';
           })
-        ];
-      };
+      ];
 
-      cloud = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      cloud = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
               s3cmd
@@ -196,12 +194,9 @@
               echo Cloud shell...
             '';
           })
-        ];
-      };
+      ];
       
-      tor = devenv.lib.mkShell {
-        inherit inputs pkgs;
-        modules = [
+      tor = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
               torbrowser-launcher
@@ -210,8 +205,7 @@
               echo Tor shell...
             '';
           })
-        ];
-      };
+      ];
 
     };
   };
