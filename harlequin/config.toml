@@ -1,4 +1,4 @@
-[profiles.laminar_pgphile]
+[profiles.pg_local]
 theme = "gruvbox"
 limit = 1000
 adapter = "postgres"
@@ -6,3 +6,13 @@ host = "localhost"
 user = "postgres"
 dbname = "laminar_pgphile"
 port = 5432
+
+[profiles.pg_prod]
+theme = "gruvbox"
+limit = 1000
+adapter = "postgres"
+host = "db-postgresql-laminar-pgphile-nyc1-do-user-4801243-0.a.db.ondigitalocean.com"
+user = "doadmin"
+dbname = "laminar_pgphile"
+port = 25060
+
