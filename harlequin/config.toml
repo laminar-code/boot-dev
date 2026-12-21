@@ -1,0 +1,8 @@
+[profiles.laminar_pgphile]
+theme = "gruvbox"
+limit = 1000
+adapter = "postgres"
+host = "localhost"
+user = "postgres"
+dbname = "laminar_pgphile"
+port = 5432

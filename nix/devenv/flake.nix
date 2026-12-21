@@ -198,6 +198,7 @@
               oracle-instantclient
 
               # tools
+              uv
               lazysql
               harlequin
             ];

@@ -173,6 +173,7 @@ mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev
 mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/lazygit /home/${CONFIG_USER}/.config/lazygit
 mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/direnv /home/${CONFIG_USER}/.config/direnv
 mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/conatiners /home/${CONFIG_USER}/.config/containers
+mkdir -p /home/${CONFIG_USER}/.config && ln -s /home/${CONFIG_USER}/git/boot-dev/harlequin /home/${CONFIG_USER}/.config/harlequin
 
 # Remove system gnupg prior to installing nix and home-manager to avoid version conflicts
 sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
