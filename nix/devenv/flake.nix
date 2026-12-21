@@ -185,6 +185,27 @@
           })
       ];
 
+      db = mkShell [
+          ({ pkgs, config, ... }: {
+            packages = with pkgs; [ 
+              # databases
+              sqlite
+              postgresql
+
+              # database drivers
+              postgresql_jdbc
+              sqlite-jdbc
+              oracle-instantclient
+
+              # tools
+              lazysql
+            ];
+            enterShell = ''
+              echo DB shell...
+            '';
+          })
+      ];
+
       cloud = mkShell [
           ({ pkgs, config, ... }: {
             packages = with pkgs; [ 
