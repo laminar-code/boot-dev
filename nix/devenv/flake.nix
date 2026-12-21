@@ -199,6 +199,7 @@
 
               # tools
               lazysql
+              harlequin
             ];
             enterShell = ''
               echo DB shell...
